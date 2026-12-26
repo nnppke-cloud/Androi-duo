@@ -436,7 +436,11 @@ impl Renderer {
             let p = Self::blit_pipe(&self.device, &self.blit_shader, &self.blit_layout, "fs_copy", format, None);
             self.present_pipe = Some((format, p));
         }
-        self.queue.write_buffer(&self.u_present, 0, bytemuck::bytes_of(&PassU { dir: [0.0, 0.0], srgb: if format.has_srgb_suffix() { 1.0 } else { 0.0 }, _pad: 0.0 }));
+        #[cfg(target_os = "android")]
+        let open = crate::display::OPEN.load(std::sync::atomic::Ordering::Relaxed) && self.screen.is_some() && !self.hide_screen;
+        #[cfg(not(target_os = "android"))]
+        let open = false;
+        self.queue.write_buffer(&self.u_present, 0, bytemuck::bytes_of(&PassU { dir: [0.0, 0.0], srgb: if format.has_srgb_suffix() { 1.0 } else { 0.0 }, _pad: if open { 1.0 } else { 0.0 } }));
         let Some(t) = &self.targets else { return };
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
@@ -450,7 +454,8 @@ impl Renderer {
             });
             // iOS's picture keeps its shape, centred, with black around it.
             if let Some((t, _)) = self.screen.as_ref().filter(|_| !self.hide_screen) {
-                let (w, h, ww, wh) = (t.tex.width() as f32, t.tex.height() as f32, self.win.0 as f32, self.win.1 as f32);
+                let (mut w, mut h, ww, wh) = (t.tex.width() as f32, t.tex.height() as f32, self.win.0 as f32, self.win.1 as f32);
+                if open { std::mem::swap(&mut w, &mut h); }
                 if ww > 0.0 && wh > 0.0 {
                     let k = (ww / w).min(wh / h);
                     let (dw, dh) = ((w * k).min(ww), (h * k).min(wh));

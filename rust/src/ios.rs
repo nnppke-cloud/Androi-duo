@@ -866,7 +866,7 @@ fn meter() {
         let (n, t) = (FRAMES.load(Relaxed), std::time::Instant::now());
         std::thread::sleep(std::time::Duration::from_secs(1));
         let on = IN_FRONT.load(Relaxed) && setting("fps", false);
-        if on { crate::android::overlay(&format!("{} · v3 {}", meter_line(FRAMES.load(Relaxed).wrapping_sub(n), t.elapsed().as_millis(), &DRIVER.lock().unwrap()), crate::display::SIZES.lock().unwrap())); }
+        if on { crate::android::overlay(&format!("{} · v4 · тап сверху: открыть/закрыть {}", meter_line(FRAMES.load(Relaxed).wrapping_sub(n), t.elapsed().as_millis(), &DRIVER.lock().unwrap()), crate::display::SIZES.lock().unwrap())); }
         else if shown { crate::android::overlay(""); }
         shown = on;
     }

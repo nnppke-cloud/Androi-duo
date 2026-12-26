@@ -661,6 +661,12 @@ impl Ui {
     pub fn touch(&mut self, id: u64, phase: u8, x: f32, y: f32) {
         // The iOS screen fills the window: its touches go to iOS.
         if self.screen == Screen::Boot && crate::ios::running() {
+            // A tap on the black strip at the top opens or closes the Duo.
+            #[cfg(target_os = "android")]
+            if phase == 0 && y / self.h < 0.11 && crate::firmware::current().identifier == "iPhone19,4" {
+                crate::display::OPEN.fetch_xor(true, std::sync::atomic::Ordering::Relaxed);
+                return;
+            }
             let (u, v) = (x / self.w, y / self.h);
             #[cfg(target_os = "android")]
             let (u, v) = crate::display::to_picture(u, v);

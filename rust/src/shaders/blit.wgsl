@@ -42,7 +42,10 @@ fn fs_down(v: VOut) -> @location(0) vec4<f32> {
 // Copy; when the target stores sRGB, undo the encoding the hardware will apply.
 @fragment
 fn fs_copy(v: VOut) -> @location(0) vec4<f32> {
-  let c = textureSampleLevel(src, samp, v.uv, 0.0);
+  // _pad: 1 turns the picture a quarter, for the opened Duo.
+  var uv = v.uv;
+  if (u._pad > 0.5) { uv = vec2(v.uv.y, 1.0 - v.uv.x); }
+  let c = textureSampleLevel(src, samp, uv, 0.0);
   if (u.srgb > 0.5) { return vec4(pow(c.rgb, vec3(2.2)), c.a); }
   return c;
 }

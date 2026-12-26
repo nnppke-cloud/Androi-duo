@@ -267,6 +267,9 @@ pub static SIZES: Mutex<String> = Mutex::new(String::new());
 /// The part of the window iOS's picture covers, across and down (f32 bits), centred.
 static FIT: [std::sync::atomic::AtomicU32; 2] = [std::sync::atomic::AtomicU32::new(0x3f80_0000), std::sync::atomic::AtomicU32::new(0x3f80_0000)];
 
+/// The Duo is opened: its picture is turned a quarter.
+pub static OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn set_fit(x: f32, y: f32) {
     FIT[0].store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);
     FIT[1].store(y.to_bits(), std::sync::atomic::Ordering::Relaxed);
@@ -278,7 +281,8 @@ pub fn to_picture(x: f32, y: f32) -> (f32, f32) {
         let f = f32::from_bits(FIT[i].load(std::sync::atomic::Ordering::Relaxed));
         ((v - (1.0 - f) / 2.0) / f).clamp(0.0, 1.0)
     };
-    (at(x, 0), at(y, 1))
+    let (a, b) = (at(x, 0), at(y, 1));
+    if OPEN.load(std::sync::atomic::Ordering::Relaxed) { (b, 1.0 - a) } else { (a, b) }
 }
 
 /// Androi's own window, where iOS's picture is until iOS has one (null: it is gone).
