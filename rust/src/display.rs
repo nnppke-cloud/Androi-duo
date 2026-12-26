@@ -267,6 +267,11 @@ pub static SIZES: Mutex<String> = Mutex::new(String::new());
 /// The part of the window iOS's picture covers, across and down (f32 bits), centred.
 static FIT: [std::sync::atomic::AtomicU32; 2] = [std::sync::atomic::AtomicU32::new(0x3f80_0000), std::sync::atomic::AtomicU32::new(0x3f80_0000)];
 
+pub fn set_fit(x: f32, y: f32) {
+    FIT[0].store(x.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    FIT[1].store(y.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
 /// A touch at a fraction of the window, as a fraction of iOS's picture.
 pub fn to_picture(x: f32, y: f32) -> (f32, f32) {
     let at = |v: f32, i: usize| {

@@ -142,6 +142,7 @@ impl App {
         if let Some(sc) = crate::ios::take_frame() { r.set_screen(sc.w, sc.h, &sc.px); } else if !crate::ios::busy() { r.clear_screen(); }
         let front = self.ui.screen == ui::Screen::Boot;
         r.hide_screen = !front || !crate::ios::awake();
+        r.win = (g.config.width, g.config.height);
         #[cfg(target_os = "android")]
         if ios_window::own() { display::set_visible(crate::ios::awake() && crate::ios::running()); }
         else {

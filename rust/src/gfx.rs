@@ -107,6 +107,8 @@ pub struct Renderer {
     screen: Option<(Tex, wgpu::BindGroup)>,
     /// The app UI is shown over a running iOS: present it, not the iOS frame.
     pub hide_screen: bool,
+    /// The window's size in pixels.
+    pub win: (u32, u32),
     bufs: [Option<(wgpu::Buffer, u64)>; 7],
 }
 
@@ -215,7 +217,7 @@ impl Renderer {
         Renderer {
             device, queue, sampler, globals, u_down, u_h, u_v, u_present, atlas_tex,
             glass_bgl, blit_bgl, shape_bg, shape_pipe, glass_pipe, blur_pipe, copy_pipe, down_pipe,
-            blit_shader, blit_layout, present_pipe: None, targets: None, screen: None, hide_screen: false, bufs: Default::default(),
+            blit_shader, blit_layout, present_pipe: None, targets: None, screen: None, hide_screen: false, win: (0, 0), bufs: Default::default(),
         }
     }
 
@@ -446,6 +448,19 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+            // iOS's picture keeps its shape, centred, with black around it.
+            if let Some((t, _)) = self.screen.as_ref().filter(|_| !self.hide_screen) {
+                let (w, h, ww, wh) = (t.tex.width() as f32, t.tex.height() as f32, self.win.0 as f32, self.win.1 as f32);
+                if ww > 0.0 && wh > 0.0 {
+                    let k = (ww / w).min(wh / h);
+                    let (dw, dh) = ((w * k).min(ww), (h * k).min(wh));
+                    p.set_viewport((ww - dw) / 2.0, (wh - dh) / 2.0, dw, dh, 0.0, 1.0);
+                    #[cfg(target_os = "android")]
+                    crate::display::set_fit(dw / ww, dh / wh);
+                    #[cfg(target_os = "android")]
+                    { *crate::display::SIZES.lock().unwrap() = format!("app {w}x{h} in {ww}x{wh}"); }
+                }
+            }
             p.set_pipeline(&self.present_pipe.as_ref().unwrap().1);
             p.set_bind_group(0, self.screen.as_ref().filter(|_| !self.hide_screen).map_or(&t.bg_present, |s| &s.1), &[]);
             p.draw(0..3, 0..1);

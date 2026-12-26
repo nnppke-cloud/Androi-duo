@@ -660,7 +660,12 @@ impl Ui {
     /// phase 0 down, 1 move, 2 up.
     pub fn touch(&mut self, id: u64, phase: u8, x: f32, y: f32) {
         // The iOS screen fills the window: its touches go to iOS.
-        if self.screen == Screen::Boot && crate::ios::running() && crate::ios::touch(id, phase, x / self.w, y / self.h) { return; }
+        if self.screen == Screen::Boot && crate::ios::running() {
+            let (u, v) = (x / self.w, y / self.h);
+            #[cfg(target_os = "android")]
+            let (u, v) = crate::display::to_picture(u, v);
+            if crate::ios::touch(id, phase, u, v) { return; }
+        }
         match phase {
             0 => {
                 if self.touch.is_some() { return; }
