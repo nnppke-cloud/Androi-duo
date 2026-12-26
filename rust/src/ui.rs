@@ -286,7 +286,7 @@ impl Pick {
     fn title(self) -> &'static str { ["Interface size", "Rendering quality", "Dynamic Island", "iOS firmware", "Import IPA"][self as usize] }
     fn note(self) -> &'static str { ["Fewer points enlarge the interface.", "Fewer pixels are less work and less heat.", "iOS shows it at the camera.", "Each iOS keeps its own apps and settings.", "Which iOS gets the app?"][self as usize] }
     fn now(self) -> usize { match self { Pick::Size => crate::ios::points(), Pick::Quality => crate::ios::quality(), Pick::Island => crate::ios::island(),
-        Pick::Firmware => firmware::ALL.iter().position(|f| f.build == firmware::current().build).unwrap_or(0), Pick::Ipa => usize::MAX } }
+        Pick::Firmware => firmware::ALL.iter().position(|f| f.identifier == firmware::current().identifier).unwrap_or(0), Pick::Ipa => usize::MAX } }
     /// Each choice: what is saved for it, its name, and the pixels iOS draws then.
     fn choices(self) -> Vec<(usize, String, String)> {
         let pixels = |q, p| { let (w, h, scale) = crate::ios::sizes(q, p); format!("{}×{}", w * scale, h * scale) };
@@ -801,7 +801,7 @@ impl Ui {
             }
             Action::Download => {
                 #[cfg(target_os = "android")]
-                if crate::android::start_download(&format!("{} {}", firmware::current().url, firmware::current().size)) {
+                if !firmware::current().url.is_empty() && crate::android::start_download(&format!("{} {}", firmware::current().url, firmware::current().size)) {
                     let done = if let State::Downloading { done, .. } = self.fw { done } else { 0 };
                     self.fw = State::Downloading { done, paused: false, waiting: true };
                     self.fw.save(firmware::current());

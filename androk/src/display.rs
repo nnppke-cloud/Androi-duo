@@ -48,7 +48,7 @@ fn parse(s: &str) -> Option<Screen> {
 }
 
 /// The iPhones with an island this iOS knows: points wide and high, artwork-device-subtype, the corners' radius in points.
-const ISLANDS: [(u32, u32, u32, u32); 4] = [(393, 852, 2556, 55), (402, 874, 2622, 62), (430, 932, 2796, 55), (440, 956, 2868, 62)];
+const ISLANDS: [(u32, u32, u32, u32); 5] = [(393, 852, 2556, 55), (402, 874, 2622, 62), (430, 932, 2796, 55), (440, 956, 2868, 62), (466, 678, 2034, 59)];
 
 impl Screen {
     /// Pixels an inch, on glass as wide as the XR's. With one pixel a point what it would be with two: no iPhone has fewer.

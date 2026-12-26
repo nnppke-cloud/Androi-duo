@@ -9,6 +9,8 @@ const XR: Phone = Phone { ios: "18.7.2", build: "22H124", darwin: "24.6.0", kern
 const PRO_18: Phone = Phone { ios: "27.3", build: "24C69", darwin: "27.3.0", kernel: "Darwin Kernel Version 27.3.0: Sat Nov 14 17:38:01 PST 2026; root:xnu-13432.62.1~10/RELEASE_ARM64_T8160",
     model: "iPhone19,2", board: "V63AP", target: "V63", chip: 0x8160, board_id: 0x0A };
 
+const DUO: Phone = Phone { model: "iPhone19,4", board: "V68AP", target: "V68", board_id: 0x0E, ..PRO_18 };
+
 /// Whether the shared cache is the one for the A20 (run/cache.rs): iOS 27 on an iPhone 18 Pro.
 pub static A20: AtomicBool = AtomicBool::new(false);
 
@@ -17,4 +19,5 @@ pub fn cpu_subtype() -> u32 { if A20.load(Relaxed) { 12 } else { 2 } }
 /// How well the CPU runs a program of the subtype (kern.grade_cputype), 0 not at all: its own first, then arm64e, then arm64.
 pub fn grade(subtype: u32) -> i32 { match subtype { 12 if A20.load(Relaxed) => 4, 2 => 3, 0 | 1 => 2, _ => 0 } }
 
-pub fn phone() -> &'static Phone { if A20.load(Relaxed) { &PRO_18 } else { &XR } }
+pub fn phone() -> &'static Phone { if !A20.load(Relaxed) { &XR }
+    else if std::env::var("ANDROI_MODEL").is_ok_and(|m| m == DUO.model) { &DUO } else { &PRO_18 } }

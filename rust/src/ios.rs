@@ -159,7 +159,7 @@ pub fn boot(androk: PathBuf) {
             std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
             code = match cmd.args(&args).env("ANDROK_TRACE_FOR", "").env("ANDROK_OSLOG_FOR", "").env("ANDROK_DUMP_FOR", "SpringBoard:300,backboardd:300,/lsd:300,online-auth-agent:300,YouTube.app/YouTube:12").env("ANDROI_HZ", refresh().to_string()).env("ANDROI_SMOOTH", smooth().to_string()).env("ANDROI_PANEL", &panel).env("ANDROI_AUDIO", &audio).env("ANDROI_HAPTIC", &haptic).env("ANDROI_BATTERY", &battery).env("ANDROI_GPU", gpu.as_deref().unwrap_or(""))
                 .env("ANDROI_SYSTEM_ENV", [if gpu.is_some() { GPU_ENV } else { "" }, if build(&root) == "22H124" { "" } else { ENV_27 }].join(";"))
-                .env("ANDROI_NET", &network).env("ANDROI_SCREEN", screen()).env("ANDROI_CAMERA", &camera).env("ANDROI_LENSES", lenses).env("ANDROI_MIC", &mic).env("ANDROI_TWEAKS", if setting("tweaks", false) { "1" } else { "" }).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn() {
+                .env("ANDROI_NET", &network).env("ANDROI_SCREEN", screen()).env("ANDROI_MODEL", firmware::current().identifier).env("ANDROI_CAMERA", &camera).env("ANDROI_LENSES", lenses).env("ANDROI_MIC", &mic).env("ANDROI_TWEAKS", if setting("tweaks", false) { "1" } else { "" }).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn() {
                 Ok(mut c) => {
                     mine = Some(c.id() as i32);
                     *CHILD.lock().unwrap() = mine;
@@ -559,6 +559,11 @@ fn fit(quality: usize, points: usize, (w, h): (u32, u32)) -> (u32, u32, u32) {
 /// The same for androk and the GPU host: "<pixels>x<pixels>@<pixels a point>", with " island" for a Dynamic Island. CI says its own.
 fn screen() -> String {
     std::env::var("ANDROI_SCREEN").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| {
+        // The Duo's closed screen: 466 x 678 points, whatever the phone's shape.
+        if firmware::current().identifier == "iPhone19,4" {
+            let s = sizes(quality(), points()).2;
+            return format!("{}x{}@{s} island", 466 * s, 678 * s);
+        }
         let (w, h, scale) = sizes(quality(), points());
         format!("{}x{}@{scale}{}", w * scale, h * scale, if island() > 0 { " island" } else { "" })
     })

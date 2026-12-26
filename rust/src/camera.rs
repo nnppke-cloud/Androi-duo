@@ -24,7 +24,8 @@ pub struct Lens {
 fn folder(root: &Path) -> std::path::PathBuf {
     let all = root.join("System/Library/PrivateFrameworks/CMCapture.framework");
     let v63 = all.join("V63");
-    if v63.join("AVCaptureSession.plist").exists() { v63 } else { all.join("N841") }
+    let v68 = all.join("V68"); // iPhone Duo
+    if v68.join("AVCaptureSession.plist").exists() { v68 } else if v63.join("AVCaptureSession.plist").exists() { v63 } else { all.join("N841") }
 }
 
 /// Whether iOS gets the lenses while the switch in Settings was never touched: with more than 4 GB.

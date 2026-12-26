@@ -25,7 +25,7 @@ pub struct Firmware {
     suffix: &'static str,
 }
 
-pub static ALL: [Firmware; 2] = [
+pub static ALL: [Firmware; 3] = [
     Firmware {
         device: "iPhone XR", identifier: "iPhone11,8", version: "18.7.2", build: "22H124", size: 8_683_872_901,
         url: "https://updates.cdn-apple.com/2025FallFCS/fullrestores/089-20598/F931AA9E-D08B-48D9-BA00-E52F26A230D2/iPhone11,8_18.7.2_22H124_Restore.ipsw",
@@ -37,6 +37,13 @@ pub static ALL: [Firmware; 2] = [
         url: "https://updates.cdn-apple.com/2026FallFCS/4c230496-5bab-4de7-ba87-8c403bec5394/iPhone19,2,iPhone19,3,iPhone19,7_27.3_24C69_Restore.ipsw",
         ramdisk: None, os: "141-81742-101.dmg.aea", system_os: "141-80755-108.dmg.aea", app_os: "141-82350-110.dmg",
         device_tree: "Firmware/all_flash/DeviceTree.v63ap.im4p", island: true, folder: "ios-24C69", suffix: "-24C69",
+    },
+    // Import only: no download address. The size is the rounded one, see matching().
+    Firmware {
+        device: "iPhone Duo", identifier: "iPhone19,4", version: "27.3", build: "24C69", size: 14_400_000_000,
+        url: "",
+        ramdisk: None, os: "141-81758-100.dmg.aea", system_os: "141-80832-108.dmg.aea", app_os: "141-82350-110.dmg",
+        device_tree: "Firmware/all_flash/DeviceTree.v68ap.im4p", island: true, folder: "ios-duo", suffix: "-duo",
     },
 ];
 
@@ -60,21 +67,21 @@ fn choice() -> PathBuf { crate::data_dir().join("firmware-current") }
 pub fn current() -> &'static Firmware {
     if CURRENT.load(Relaxed) == usize::MAX {
         let build = std::fs::read_to_string(choice()).unwrap_or_default();
-        CURRENT.store(ALL.iter().position(|f| f.build == build.trim()).unwrap_or(0), Relaxed);
+        CURRENT.store(ALL.iter().position(|f| f.folder == build.trim() || f.build == build.trim()).unwrap_or(0), Relaxed);
     }
     &ALL[CURRENT.load(Relaxed)]
 }
 
 pub fn choose(f: &'static Firmware) {
-    CURRENT.store(ALL.iter().position(|x| x.build == f.build).unwrap_or(0), Relaxed);
-    let _ = std::fs::write(choice(), f.build);
+    CURRENT.store(ALL.iter().position(|x| x.folder == f.folder).unwrap_or(0), Relaxed);
+    let _ = std::fs::write(choice(), f.folder);
 }
 
 /// The firmwares there is something of on this phone: a file, or a prepared iOS.
 pub fn present() -> Vec<&'static Firmware> { ALL.iter().filter(|f| f.prepared() || State::load(f) != State::None).collect() }
 
 /// The others whose iOS is not on this phone yet, as places in ALL: the start page offers each under the current one.
-pub fn others() -> Vec<usize> { (0..ALL.len()).filter(|&i| ALL[i].build != current().build && !ALL[i].prepared()).collect() }
+pub fn others() -> Vec<usize> { (0..ALL.len()).filter(|&i| ALL[i].identifier != current().identifier && !ALL[i].prepared()).collect() }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
@@ -99,7 +106,7 @@ impl State {
             Some("imported") => {
                 let size: u64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
                 let name = it.next().unwrap_or("").to_string();
-                State::Imported { ok: matching(&name, size).is_some_and(|m| m.build == f.build), name, size }
+                State::Imported { ok: matching(&name, size).is_some_and(|m| m.identifier == f.identifier), name, size }
             }
             _ => State::None,
         }
@@ -119,7 +126,7 @@ impl State {
 /// The firmware an imported file is, when its name and exact size match.
 /// shortcut: name + size only; unpacking checks each member's own sums.
 pub fn matching(name: &str, size: u64) -> Option<&'static Firmware> {
-    ALL.iter().find(|f| size == f.size && name.contains(f.identifier) && name.contains(&format!("_{}_{}", f.version, f.build)))
+    ALL.iter().find(|f| (size == f.size || f.url.is_empty() && size.abs_diff(f.size) < 100_000_000) && name.contains(f.identifier) && name.contains(&format!("_{}_{}", f.version, f.build)))
 }
 
 pub fn gb(bytes: u64) -> String { format!("{:.2} GB", bytes as f64 / 1e9) }
@@ -133,7 +140,7 @@ mod tests {
         for f in &ALL {
             let name = f.url.rsplit('/').next().unwrap();
             assert_eq!(matching(name, f.size).map(|m| m.build), Some(f.build));
-            assert!(matching(name, f.size - 1).is_none());
+            if !f.url.is_empty() { assert!(matching(name, f.size - 1).is_none()); }
         }
         assert!(matching("iPhone11,8_18.7.8_22H352_Restore.ipsw", ALL[0].size).is_none());
         assert_eq!(gb(ALL[0].size), "8.68 GB");
