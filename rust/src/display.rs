@@ -242,13 +242,34 @@ fn apply(s: &mut State, frame: Option<Frame>) {
             const SRGB: i32 = 142_671_872;
             (a.transparency)(t, l.control, OPAQUE);
             (a.data_space)(t, l.control, SRGB);
-            (a.geometry)(t, l.control, &ARect { l: 0, t: 0, r: w, b: h }, &ARect { l: 0, t: 0, r: l.w, b: l.h }, 0);
+            // The Duo's screen is wider than the phone's: keep its shape, with black around it.
+            let (mut dw, mut dh) = (l.w, l.h);
+            if crate::firmware::current().identifier == "iPhone19,4" {
+                let k = (l.w as f32 / w as f32).min(l.h as f32 / h as f32);
+                (dw, dh) = ((w as f32 * k) as i32, (h as f32 * k) as i32);
+            }
+            let (x, y) = ((l.w - dw) / 2, (l.h - dh) / 2);
+            FIT[0].store((dw as f32 / l.w as f32).to_bits(), std::sync::atomic::Ordering::Relaxed);
+            FIT[1].store((dh as f32 / l.h as f32).to_bits(), std::sync::atomic::Ordering::Relaxed);
+            (a.geometry)(t, l.control, &ARect { l: 0, t: 0, r: w, b: h }, &ARect { l: x, t: y, r: x + dw, b: y + dh }, 0);
         }
         (a.visibility)(t, l.control, look.0 as i8);
         l.told = Some(look);
     }
     (a.tx_apply)(t);
     (a.tx_delete)(t);
+}
+
+/// The part of the window iOS's picture covers, across and down (f32 bits), centred.
+static FIT: [std::sync::atomic::AtomicU32; 2] = [std::sync::atomic::AtomicU32::new(0x3f80_0000), std::sync::atomic::AtomicU32::new(0x3f80_0000)];
+
+/// A touch at a fraction of the window, as a fraction of iOS's picture.
+pub fn to_picture(x: f32, y: f32) -> (f32, f32) {
+    let at = |v: f32, i: usize| {
+        let f = f32::from_bits(FIT[i].load(std::sync::atomic::Ordering::Relaxed));
+        ((v - (1.0 - f) / 2.0) / f).clamp(0.0, 1.0)
+    };
+    (at(x, 0), at(y, 1))
 }
 
 /// Androi's own window, where iOS's picture is until iOS has one (null: it is gone).

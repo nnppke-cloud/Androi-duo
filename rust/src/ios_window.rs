@@ -58,6 +58,7 @@ extern "system" fn Java_com_androi_IosActivity_window(env: *mut c_void, _: *mut 
 }
 #[no_mangle]
 extern "system" fn Java_com_androi_IosActivity_touch(_: *mut c_void, _: *mut c_void, finger: i32, phase: i32, x: f32, y: f32) {
+    let (x, y) = crate::display::to_picture(x, y);
     crate::ios::touch(finger as u64, phase as u8, x, y);
 }
 #[no_mangle]
