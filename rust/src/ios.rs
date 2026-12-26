@@ -134,6 +134,7 @@ pub fn boot(androk: PathBuf) {
         #[cfg(not(target_os = "android"))]
         let (battery, network) = ("", "");
         // Without iDroid's Metal driver in the root, the GPU host has no one to serve.
+let x = root.join("System/Library/ExtensionKit/Extensions/MercuryPosterExtension.appex"); let _ = std::fs::rename(&x, x.with_extension("off"));
         let cpu = cpu_chosen();
         let gpu = if cpu { line("renderer: CPU, chosen in Settings"); None }
             else if root.join("System/Library/Extensions/reims-graphics.bundle").exists() {
