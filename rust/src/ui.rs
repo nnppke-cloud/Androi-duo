@@ -35,6 +35,10 @@ pub struct Draw<'a> {
     pub top_alpha: f32,
 }
 
+/// Set by an import: start iOS once it is unpacked.
+#[cfg(target_os = "android")]
+static AUTO_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl<'a> Draw<'a> {
     pub fn new(atlas: &'a mut Atlas, s: f32) -> Self {
         atlas.set_face(crate::i18n::cjk_face());
@@ -521,6 +525,11 @@ impl Ui {
             self.open_panel();
         }
         #[cfg(target_os = "android")]
+        if crate::ios::prepared() && !crate::ios::busy() && !crate::ios::running()
+            && AUTO_START.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            self.act(Action::Start);
+        }
+        #[cfg(target_os = "android")]
         if let Some((name, size, uri)) = crate::android::picked_ipsw() {
             let found = firmware::matching(&name, size);
             log::info!("imported {name} ({size} bytes) from {uri}: {}", found.map_or("unknown".into(), |f| f.name()));
@@ -534,6 +543,9 @@ impl Ui {
                     self.fw = State::Imported { name, size, ok: true };
                     self.fw.save(f);
                     self.toast("IPSW imported");
+                    // Unpack at once, then start.
+                    AUTO_START.store(true, std::sync::atomic::Ordering::Relaxed);
+                    if !crate::ios::prepared() { self.act(Action::Prepare); }
                 }
                 None => {
                     if self.fw == State::None { self.fw = State::Imported { name, size, ok: false }; }
@@ -622,7 +634,7 @@ impl Ui {
 
     /// Makes `f` the firmware that is shown, started and downloaded; not while iOS runs or is prepared.
     fn switch(&mut self, f: &'static firmware::Firmware) {
-        if f.build != firmware::current().build {
+        if f.identifier != firmware::current().identifier {
             #[cfg(target_os = "android")]
             if matches!(self.fw, State::Downloading { .. }) { crate::android::pause_download(); }
             firmware::choose(f);
@@ -1071,7 +1083,7 @@ impl Ui {
         let (x, w) = (16.0, self.w - 32.0);
         let mut y = self.top + 14.0 - sy;
         d.logo(Layer::Scene, 24.0, y + 2.0, 22.0);
-        d.text(Layer::Scene, 54.0, y + 3.0, 15.0, FontW::Bold, rgba(MUTED, 1.0), "Androi");
+        d.text(Layer::Scene, 54.0, y + 3.0, 15.0, FontW::Bold, rgba(MUTED, 1.0), "Androi Duo");
         let a = Action::ClosePanel;
         let dw = d.measure(16.0, FontW::Bold, "Done") + 32.0;
         pill(d, self.w - 16.0 - dw, y - 6.0, dw, 38.0, 19.0, 0x2C2C2E, self.pressed(a));
@@ -1206,7 +1218,7 @@ impl Ui {
     fn setup_welcome(&mut self, d: &mut Draw, y: f32, x: f32, w: f32) -> f32 {
         let cx = self.w / 2.0;
         d.logo(Layer::Scene, cx - 60.0, y + 20.0, 120.0);
-        d.text_center(Layer::Scene, cx, y + 160.0, 40.0, FontW::Black, rgba(INK, 1.0), "Androi");
+        d.text_center(Layer::Scene, cx, y + 160.0, 40.0, FontW::Black, rgba(INK, 1.0), "Androi Duo");
         d.text_center(Layer::Scene, cx, y + 214.0, 17.0, FontW::Medium, rgba(MUTED, 1.0), "iOS on your Android phone.");
         d.text_center(Layer::Scene, cx, y + 238.0, 17.0, FontW::Medium, rgba(MUTED, 1.0), "No root. No flashing.");
         let cy = y + 290.0;
@@ -1538,7 +1550,7 @@ impl Ui {
         let w = self.w - 32.0;
         let mut y = self.top + 14.0 - sy;
         d.logo(Layer::Scene, 24.0, y + 4.0, 34.0);
-        d.text(Layer::Scene, 68.0, y + 4.0, 30.0, FontW::Black, rgba(INK, 1.0), "Androi");
+        d.text(Layer::Scene, 68.0, y + 4.0, 22.0, FontW::Black, rgba(INK, 1.0), "Androi Duo 0.1 BETA");
         y += 58.0;
         // Hero: the iOS system and the start button.
         let h = 248.0;
