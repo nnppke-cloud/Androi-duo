@@ -244,11 +244,12 @@ fn apply(s: &mut State, frame: Option<Frame>) {
             (a.data_space)(t, l.control, SRGB);
             // The Duo's screen is wider than the phone's: keep its shape, with black around it.
             let (mut dw, mut dh) = (l.w, l.h);
-            if crate::firmware::current().identifier == "iPhone19,4" {
+            if ((w as f32 / h as f32) / (l.w as f32 / l.h as f32) - 1.0).abs() > 0.05 {
                 let k = (l.w as f32 / w as f32).min(l.h as f32 / h as f32);
                 (dw, dh) = ((w as f32 * k) as i32, (h as f32 * k) as i32);
             }
             let (x, y) = ((l.w - dw) / 2, (l.h - dh) / 2);
+            *SIZES.lock().unwrap() = format!("{w}x{h} in {}x{}", l.w, l.h);
             FIT[0].store((dw as f32 / l.w as f32).to_bits(), std::sync::atomic::Ordering::Relaxed);
             FIT[1].store((dh as f32 / l.h as f32).to_bits(), std::sync::atomic::Ordering::Relaxed);
             (a.geometry)(t, l.control, &ARect { l: 0, t: 0, r: w, b: h }, &ARect { l: x, t: y, r: x + dw, b: y + dh }, 0);
@@ -259,6 +260,9 @@ fn apply(s: &mut State, frame: Option<Frame>) {
     (a.tx_apply)(t);
     (a.tx_delete)(t);
 }
+
+/// The picture's and the window's size, shown by the frame meter.
+pub static SIZES: Mutex<String> = Mutex::new(String::new());
 
 /// The part of the window iOS's picture covers, across and down (f32 bits), centred.
 static FIT: [std::sync::atomic::AtomicU32; 2] = [std::sync::atomic::AtomicU32::new(0x3f80_0000), std::sync::atomic::AtomicU32::new(0x3f80_0000)];
