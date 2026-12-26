@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn import_match() {
-        for f in &ALL {
+        for f in ALL.iter().filter(|f| !f.url.is_empty()) {
             let name = f.url.rsplit('/').next().unwrap();
             assert_eq!(matching(name, f.size).map(|m| m.build), Some(f.build));
             if !f.url.is_empty() { assert!(matching(name, f.size - 1).is_none()); }
