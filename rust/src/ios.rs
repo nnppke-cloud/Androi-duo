@@ -135,6 +135,17 @@ pub fn boot(androk: PathBuf) {
         let (battery, network) = ("", "");
         // Without iDroid's Metal driver in the root, the GPU host has no one to serve.
 let x = root.join("System/Library/ExtensionKit/Extensions/MercuryPosterExtension.appex"); let _ = std::fs::rename(&x, x.with_extension("off"));
+        // Less for the phone to do: no widgets, no Shortcuts in the background. Renamed, not deleted.
+        let off = |p: std::path::PathBuf| { let _ = std::fs::rename(&p, p.with_extension("off")); };
+        off(root.join("System/Library/PrivateFrameworks/WorkflowKit.framework/XPCServices/BackgroundShortcutRunner.xpc"));
+        let list = |d: std::path::PathBuf| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+        let mut apps = list(root.join("Applications"));
+        for one in list(root.join("private/var/containers/Bundle/Application")) { apps.extend(list(one)); }
+        for app in apps {
+            for p in list(app.join("PlugIns")) {
+                if p.extension().is_some_and(|x| x == "appex") && p.file_name().is_some_and(|n| n.to_string_lossy().contains("Widget")) { off(p); }
+            }
+        }
         let cpu = cpu_chosen();
         let gpu = if cpu { line("renderer: CPU, chosen in Settings"); None }
             else if root.join("System/Library/Extensions/reims-graphics.bundle").exists() {
@@ -867,7 +878,7 @@ fn meter() {
         let (n, t) = (FRAMES.load(Relaxed), std::time::Instant::now());
         std::thread::sleep(std::time::Duration::from_secs(1));
         let on = IN_FRONT.load(Relaxed) && setting("fps", false);
-        if on { crate::android::overlay(&format!("{} · v4 · тап сверху: открыть/закрыть {}", meter_line(FRAMES.load(Relaxed).wrapping_sub(n), t.elapsed().as_millis(), &DRIVER.lock().unwrap()), crate::display::SIZES.lock().unwrap())); }
+        if on { crate::android::overlay(&format!("{} · v6 · тап сверху: открыть/закрыть {}", meter_line(FRAMES.load(Relaxed).wrapping_sub(n), t.elapsed().as_millis(), &DRIVER.lock().unwrap()), crate::display::SIZES.lock().unwrap())); }
         else if shown { crate::android::overlay(""); }
         shown = on;
     }
